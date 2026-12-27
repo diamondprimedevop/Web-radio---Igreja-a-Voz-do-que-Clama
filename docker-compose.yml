@@ -1,0 +1,75 @@
+x-base: &base
+  restart: unless-stopped
+  env_file: .env
+services:
+  postgres:
+    <<: *base
+    image: postgres:16
+    environment: { POSTGRES_DB: radio, POSTGRES_USER: radio }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "radio", "-d", "radio"]
+      interval: 5s
+      retries: 20
+    volumes: [pg:/var/lib/postgresql/data]
+  redis:
+    <<: *base
+    image: redis:7
+  icecast:
+    <<: *base
+    build: { context: infra, dockerfile: Dockerfile.audio }
+    command: sh /etc/radio/icecast.sh
+    volumes: [./infra:/etc/radio:ro]
+  liquidsoap:
+    <<: *base
+    image: savonet/liquidsoap:v2.4.0
+    command: ["/etc/radio/radio.liq"]
+    volumes: [./infra:/etc/radio:ro, ./audio:/audio:ro]
+    ports: ["8005:8005"]           # entrada ao vivo (BUTT ou OBS)
+    depends_on: [icecast]
+  hls:
+    <<: *base
+    build: { context: infra, dockerfile: Dockerfile.audio }
+    command: >
+       ffmpeg -nostdin -reconnect 1 -reconnect_streamed 1
+       -reconnect_delay_max 5 -i http://icecast:8000/radio.mp3
+       -c:a aac -b:a 96k -f hls -hls_time 4 -hls_list_size 6
+       -hls_flags delete_segments /hls/radio.m3u8
+    volumes: [hls:/hls]
+    depends_on: [liquidsoap]
+  api:
+    <<: *base
+    build: ./api
+    environment:
+       DATABASE_URL: "postgresql://radio:${POSTGRES_PASSWORD}@postgres:5432/radio"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+  web:
+    <<: *base
+    build:
+       context: ./web
+       args: { WHATSAPP: "${WHATSAPP}" }
+    depends_on: [api]
+  turn:
+    <<: *base
+    image: coturn/coturn
+    network_mode: host
+    command: >
+       --use-auth-secret --static-auth-secret=${TURN_SECRET}
+       --realm=${DOMINIO} --external-ip=${IP_PUBLICO}
+       --min-port=49160 --max-port=49200 --no-cli
+  nginx:
+    <<: *base
+    image: nginx:stable
+    ports: ["80:80", "443:443"]
+    volumes:
+       - ./infra/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+       - /etc/letsencrypt:/etc/letsencrypt:ro
+       - hls:/hls:ro
+    depends_on: [web, api, icecast]
+  kuma:
+    image: louislam/uptime-kuma:1
+    restart: unless-stopped
+    ports: ["127.0.0.1:3001:3001"]    # acesso só por túnel
+    volumes: [kuma:/app/data]
+volumes: { pg: {}, hls: {}, kuma: {} }

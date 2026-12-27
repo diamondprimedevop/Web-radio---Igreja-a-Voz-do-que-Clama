@@ -1,0 +1,35 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url       = env("DATABASE_URL")
+}
+enum Papel {
+  ADMIN
+  APRESENTADOR
+  MODERADOR
+}
+model Usuario {
+  id         String @id @default(cuid())
+  email      String @unique
+  senhaHash String
+  totp       String
+  papel      Papel
+}
+model Programa {
+  id         String   @id @default(cuid())
+  titulo     String
+  descricao String
+  startsAt DateTime @map("starts_at")
+  @@index([startsAt])
+}
+model PedidoOracao {
+  id         String   @id @default(cuid())
+  nome       String
+  contato    String?
+  pedido     String
+  status     String   @default("novo")
+  createdAt DateTime @default(now()) @map("created_at")
+  @@index([status, createdAt])
+}

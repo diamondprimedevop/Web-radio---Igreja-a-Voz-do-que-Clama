@@ -1,0 +1,5 @@
+Liquidsoap.
+ FROM debian:bookworm-slim
+ RUN apt-get update && apt-get install -y --no-install-recommends \
+     icecast2 ffmpeg media-types && rm -rf /var/lib/apt/lists/*
+ RUN mkdir -p /hls

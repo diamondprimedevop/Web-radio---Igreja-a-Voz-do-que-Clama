@@ -1,0 +1,12 @@
+{
+    "name": "api", "private": true,
+    "scripts": { "build": "tsc", "criar-admin": "node dist/criar-admin.js" },
+    "dependencies": {
+       "@nestjs/common": "^11", "@nestjs/core": "^11", "@nestjs/jwt": "^11",
+       "@nestjs/platform-express": "^11", "@nestjs/platform-socket.io": "^11",
+       "@nestjs/websockets": "^11", "@prisma/client": "^6", "prisma": "^6",
+       "argon2": "^0.44", "ioredis": "^5", "otplib": "^12",
+       "reflect-metadata": "^0.2", "rxjs": "^7", "socket.io": "^4"
+    },
+    "devDependencies": { "typescript": "^5", "@types/node": "^24" }
+}
